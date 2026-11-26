@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Irregular Verb Trainer</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6f8;--card:#fff;--ink:#17202a;--muted:#667085;--accent:#b77a18;--line:#e1e5ea;--good:#18794e;--bad:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:680px;margin:0 auto;padding:24px 16px 40px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+h1{font-size:clamp(24px,5vw,32px);margin:0}.subtitle{color:var(--muted);margin:6px 0 0}.stats{font-size:13px;color:var(--muted);text-align:right}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 6px 24px #17202a0a}
+.tag{display:inline-block;background:#f4e7c9;color:#65430d;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:6px 10px;border-radius:7px}
+.word{font-size:clamp(36px,9vw,54px);font-weight:750;margin:12px 0 4px;overflow-wrap:anywhere}.hint{color:var(--muted);margin-bottom:20px}
+.fields{display:grid;gap:14px}label{font-weight:650;font-size:14px;display:block;margin-bottom:6px}input{width:100%;border:1px solid #cbd2da;border-radius:10px;padding:13px 12px;font:inherit;background:white;color:var(--ink)}input:focus{outline:3px solid #f1d69b;border-color:var(--accent)}
+.actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}button{border:0;border-radius:10px;padding:12px 16px;font:700 15px system-ui;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.primary{background:#a96e0c;color:white;flex:1}.secondary{background:#edf0f3;color:#26313d}
+.feedback{margin-top:18px;padding:14px;border-radius:10px;display:none}.feedback.show{display:block}.feedback.good{background:#e8f5ee;color:#145c3d}.feedback.bad{background:#fff0ee;color:#8f1d15}.result{margin:8px 0 0;padding-left:20px}.small{font-size:13px;color:var(--muted);margin-top:14px}
+footer{color:var(--muted);font-size:12px;text-align:center;margin-top:18px}
+@media(max-width:420px){.card{padding:18px}.top{align-items:flex-start}}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><div><h1>Irregular verbs</h1><p class="subtitle">Practica con tu lista del libro</p></div><div class="stats"><div id="progress">Verbo 1</div><div id="score">0 correctas</div></div></div>
+<section class="card" aria-live="polite">
+<div class="tag" id="givenLabel">Forma que te doy</div>
+<div class="word" id="givenWord">Broke</div>
+<div class="hint" id="givenHint">Past simple</div>
+<form id="answerForm">
+<div class="fields" id="fields"></div>
+<div class="actions"><button class="primary" type="submit" id="checkBtn">Corregir respuesta</button><button class="secondary" type="button" id="nextBtn" disabled>Siguiente</button></div>
+</form>
+<div class="feedback" id="feedback"></div>
+<p class="small">No se repiten verbos hasta completar la lista. Puedes escribir las respuestas en español o inglés según el campo.</p>
+</section>
+<footer>Lista basada en la página fotografiada · Funciona sin conexión</footer>
+</main>
+<script>
+const verbs = [["be", "was / were", "been", "ser / estar"], ["beat", "beat", "beaten", "golpear / vencer"], ["become", "became", "become", "convertirse"], ["begin", "began", "begun", "empezar"], ["bite", "bit", "bitten", "morder"], ["blow", "blew", "blown", "soplar"], ["break", "broke", "broken", "romper"], ["bring", "brought", "brought", "traer"], ["burn", "burnt / burned", "burnt / burned", "quemar"], ["build", "built", "built", "construir"], ["buy", "bought", "bought", "comprar"], ["can", "could", "—", "poder"], ["catch", "caught", "caught", "atrapar"], ["choose", "chose", "chosen", "elegir"], ["come", "came", "come", "venir"], ["cost", "cost", "cost", "costar"], ["cut", "cut", "cut", "cortar"], ["do", "did", "done", "hacer"], ["draw", "drew", "drawn", "dibujar"], ["dream", "dreamt / dreamed", "dreamt / dreamed", "soñar"], ["drink", "drank", "drunk", "beber"], ["drive", "drove", "driven", "conducir"], ["eat", "ate", "eaten", "comer"], ["fall", "fell", "fallen", "caer"], ["feed", "fed", "fed", "alimentar"], ["feel", "felt", "felt", "sentir"], ["fight", "fought", "fought", "luchar"], ["find", "found", "found", "encontrar"], ["fly", "flew", "flown", "volar"], ["forget", "forgot", "forgotten", "olvidar"], ["forgive", "forgave", "forgiven", "perdonar"], ["freeze", "froze", "frozen", "congelar"], ["get", "got", "got", "obtener / conseguir"], ["give", "gave", "given", "dar"], ["go", "went", "gone / been", "ir"], ["grow", "grew", "grown", "crecer"], ["hang", "hung", "hung", "colgar"], ["have", "had", "had", "tener"], ["hear", "heard", "heard", "oír"], ["hide", "hid", "hidden", "esconder"], ["hit", "hit", "hit", "golpear"], ["hold", "held", "held", "sostener"], ["hurt", "hurt", "hurt", "herir / doler"], ["keep", "kept", "kept", "mantener / guardar"]];
+const fields = [
+ {key:"inf",label:"Infinitive",index:0},
+ {key:"simple",label:"Past simple",index:1},
+ {key:"part",label:"Past participle",index:2},
+ {key:"spanish",label:"Traducción al español",index:3}
+];
+const forms = ["Infinitive","Past simple","Past participle","Traducción al español"];
+let deck=[],current=null,asked=0,correct=0,answered=false;
+const $=id=>document.getElementById(id);
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function norm(s){return s.toLowerCase().trim().replace(/[’']/g,"").replace(/\s*\/\s*/g,"/").replace(/\s+/g," ")}
+function acceptable(answer,expected){
+ return expected.split("/").some(v=>norm(answer)===norm(v)) || norm(answer)===norm(expected);
+}
+function start(){deck=shuffle(verbs.map((v,i)=>i));asked=0;correct=0;newQuestion()}
+function newQuestion(){
+ if(!deck.length){showFinished();return}
+ current=verbs[deck.pop()];asked++;answered=false;
+ const givenIndex=Math.floor(Math.random()*4);
+ $("givenWord").textContent=current[givenIndex];
+ $("givenHint").textContent=forms[givenIndex];
+ $("progress").textContent=`Verbo ${asked} de ${verbs.length}`;
+ $("score").textContent=`${correct} correctas`;
+ $("fields").innerHTML="";
+ fields.filter(f=>f.index!==givenIndex).forEach(f=>{
+   const wrap=document.createElement("div"),lab=document.createElement("label"),input=document.createElement("input");
+   lab.textContent=f.label;lab.htmlFor="field-"+f.key;
+   input.id="field-"+f.key;input.name=f.key;input.autocomplete="off";input.spellcheck=false;
+   input.placeholder=f.label;
+   wrap.append(lab,input);$("fields").append(wrap);
+ });
+ $("feedback").className="feedback";$("feedback").innerHTML="";
+ $("checkBtn").disabled=false;$("nextBtn").disabled=true;
+ $("fields").querySelector("input").focus({preventScroll:true});
+}
+$("answerForm").addEventListener("submit",e=>{
+ e.preventDefault();if(answered)return;
+ const givenIndex=forms.indexOf($("givenHint").textContent);
+ const missing=fields.filter(f=>f.index!==givenIndex);
+ let all=true,lines=[];
+ missing.forEach(f=>{
+  const val=$("field-"+f.key).value;
+  const ok=acceptable(val,current[f.index]);
+  if(!ok)all=false;
+  lines.push(`<li><strong>${f.label}:</strong> ${ok?"✓":"✗"} Tu respuesta: ${escapeHtml(val||"(vacío)")} — Correcta: <strong>${escapeHtml(current[f.index])}</strong></li>`);
+ });
+ if(all)correct++;
+ answered=true;
+ $("score").textContent=`${correct} correctas`;
+ const fb=$("feedback");fb.className="feedback show "+(all?"good":"bad");
+ fb.innerHTML=(all?"¡Todo correcto!":"Hay alguna forma que corregir.")+`<ul class="result">${lines.join("")}</ul>`;
+ $("checkBtn").disabled=true;$("nextBtn").disabled=false;
+});
+$("nextBtn").addEventListener("click",newQuestion);
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function showFinished(){
+ $("givenWord").textContent="¡Lista completada!";
+ $("givenHint").textContent=`Resultado: ${correct} / ${verbs.length}`;
+ $("fields").innerHTML=`<p>Has practicado todos los verbos de esta página. Pulsa para empezar otra ronda mezclada.</p>`;
+ $("checkBtn").style.display="none";$("nextBtn").disabled=false;$("nextBtn").textContent="Nueva ronda";
+ $("nextBtn").onclick=()=>{ $("checkBtn").style.display="";$("nextBtn").textContent="Siguiente";$("nextBtn").onclick=null;start() };
+}
+start();
+</script>
+</body></html>
